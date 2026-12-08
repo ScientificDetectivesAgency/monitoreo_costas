@@ -1,12 +1,10 @@
 """PDF report generator for coastal management guidelines (lineamientos)."""
 
-from datetime import datetime
 from io import BytesIO
 import os
 import re
 from xml.sax.saxutils import escape
 
-from django.conf import settings
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT
 from reportlab.lib.pagesizes import letter
@@ -76,18 +74,6 @@ def _split_lineamiento_blocks(text):
             if cleaned:
                 blocks.append(cleaned)
     return blocks
-
-
-def _find_logo_path():
-    """Return path to the CEGAM/viewer logo if present on disk."""
-    for rel_path in (
-        os.path.join("static", "img", "LOGO1.jpeg"),
-        os.path.join("static", "img", "logo_cegam_hoja.png"),
-    ):
-        full_path = os.path.join(settings.BASE_DIR, rel_path)
-        if os.path.exists(full_path):
-            return full_path
-    return None
 
 
 def build_lineamientos_pdf(report_data):
@@ -177,9 +163,6 @@ def build_lineamientos_pdf(report_data):
         spaceAfter=6,
     )
 
-    logo_path = _find_logo_path()
-    generated_at = datetime.now().strftime("%d/%m/%Y %H:%M")
-
     def draw_header_footer(canvas, pdf_doc):
         canvas.saveState()
         page_w, page_h = letter
@@ -192,20 +175,6 @@ def build_lineamientos_pdf(report_data):
         canvas.rect(0, page_h - header_h - 2, page_w, 2, stroke=0, fill=1)
 
         text_x = pdf_doc.leftMargin
-        if logo_path:
-            try:
-                canvas.drawImage(
-                    logo_path,
-                    pdf_doc.leftMargin,
-                    page_h - header_h + 0.22 * cm,
-                    width=1.0 * cm,
-                    height=1.0 * cm,
-                    preserveAspectRatio=True,
-                    mask="auto",
-                )
-                text_x += 1.25 * cm
-            except Exception:
-                pass
 
         canvas.setFillColor(colors.white)
         canvas.setFont(font_bold, 9.5)
@@ -232,7 +201,7 @@ def build_lineamientos_pdf(report_data):
         canvas.drawString(
             pdf_doc.leftMargin,
             0.9 * cm,
-            f"Generado el {generated_at} · Visor Geográfico Costero CEGAM",
+            "Visor Geográfico Costero CEGAM",
         )
         canvas.drawRightString(
             page_w - pdf_doc.rightMargin,
