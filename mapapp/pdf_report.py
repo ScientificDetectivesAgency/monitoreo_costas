@@ -1,5 +1,6 @@
 """PDF report generator for coastal management guidelines (lineamientos)."""
 
+from datetime import datetime
 from io import BytesIO
 import os
 import re
@@ -163,6 +164,8 @@ def build_lineamientos_pdf(report_data):
         spaceAfter=6,
     )
 
+    generated_at = datetime.now().strftime("%d/%m/%Y %H:%M")
+
     def draw_header_footer(canvas, pdf_doc):
         canvas.saveState()
         page_w, page_h = letter
@@ -201,7 +204,7 @@ def build_lineamientos_pdf(report_data):
         canvas.drawString(
             pdf_doc.leftMargin,
             0.9 * cm,
-            "Visor Geográfico Costero CEGAM",
+            f"Generado el {generated_at}",
         )
         canvas.drawRightString(
             page_w - pdf_doc.rightMargin,
