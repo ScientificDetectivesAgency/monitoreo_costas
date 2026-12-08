@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+
+# Variables de entorno y secretos
+.env
+
+# Archivos multimedia pesados (se transfieren aparte al servidor)
+fotos/
+media/
+staticfiles/
+
+# Base de datos local
+*.sqlite3
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de Datos Geográficos - Quintana Roo</title>
+
+    <!-- Google Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Open+Sans:wght@400;600;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+    <!-- FontAwesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- App CSS -->
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=24">
+</head>
+
+<body>
+
+    <!-- Header Superior -->
+    <header class="app-header"
+        style="position: absolute; top: 0; left: 0; right: 0; height: 60px; background: linear-gradient(135deg, rgba(26, 58, 92, 0.97) 0%, rgba(45, 106, 159, 0.97) 100%); z-index: 2000; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); display: flex; align-items: center; padding: 0 24px; color: #ffffff;">
+        <img src="{% static 'img/LOGO1.jpeg' %}" alt="Logo" style="height: 40px; margin-right: 15px; border-radius: 4px;">
+        <h1 class="header-title"
+            style="font-family: 'Roboto', sans-serif; font-size: 1.1rem; font-weight: 400; margin: 0; color: #ffffff; letter-spacing: 0.02em;">
+            Lineamientos de gestión para la zona costera - Estado de Quintana Roo</h1>
+        <nav style="margin-left: auto; display: flex; gap: 20px;">
+            <a href="{% url 'mapapp:landing' %}"
+                style="font-family: 'Roboto', sans-serif; color: #e0f2fe; text-decoration: none; font-size: 0.9rem; font-weight: 500; transition: color 0.2s;">Inicio</a>
+            <a href="{% url 'mapapp:acerca' %}"
+                style="font-family: 'Roboto', sans-serif; color: #e0f2fe; text-decoration: none; font-size: 0.9rem; font-weight: 500; transition: color 0.2s;">Acerca
+                de</a>
+        </nav>
+    </header>
+
+    <!-- Modal de Fotos -->
+    <div id="photo-modal" class="modal-overlay"
+        style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(8px); z-index: 5000; align-items: center; justify-content: center; padding: 40px;">
+        <div class="modal-content"
+            style="position: relative; max-width: 90%; max-height: 90%; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15); border: 1px solid #e2e8f0; display: flex; flex-direction: column;">
+            <button id="close-modal"
+                style="position: absolute; top: 15px; right: 15px; background: #f1f5f9; border: none; color: #334155; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; z-index: 5001; transition: background 0.2s;"><i
+                    class="fas fa-times"></i></button>
+            <div
+                style="overflow-y: auto; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 20px;">
+                <img id="modal-img" src=""
+                    style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);">
+                <div id="modal-caption"
+                    style="margin-top: 20px; color: #475569; font-size: 1.1rem; line-height: 1.6; text-align: center; max-width: 800px; font-weight: 400; padding: 10px;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Diagnóstico (Izquierdo) -->
+    <div id="left-panel" class="side-panel left-panel hidden">
+        <button class="close-btn" id="close-left"><i class="fas fa-times"></i></button>
+        <h2 id="info-title">Diagnóstico</h2>
+        <div id="info-content" class="info-content">
+            <p class="empty-state">Selecciona un tramo en el mapa para cargar su diagnóstico.</p>
+        </div>
+    </div>
+
+    <!-- Contenedor del Mapa -->
+    <div id="map" style="top: 60px; height: calc(100vh - 60px);"></div>
+
+    <!-- Panel de Fotos (Derecho) -->
+    <div id="right-panel" class="side-panel right-panel hidden">
+        <button class="close-btn" id="close-right"><i class="fas fa-times"></i></button>
+        <h2>Fotografías</h2>
+        <div id="photos-container" class="photos-container">
+            <p class="empty-state">Selecciona un tramo para explorar la galería de fotos.</p>
+        </div>
+    </div>
+
+    <div class="map-controls">
+        <button id="initial-view" class="control-btn" title="Restablecer Vista Inicial">
+            <i class="fas fa-sync-alt"></i>
+        </button>
+
+        <div style="position: relative;">
+            <button id="custom-layer-btn" class="control-btn" title="Gestor de Capas">
+                <i class="fas fa-layer-group"></i>
+            </button>
+            <div id="layer-menu"
+                style="display: none; position: absolute; top: 55px; left: 50%; transform: translateX(-50%); background: white; border-radius: 12px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.2); width: 270px; padding: 12px; z-index: 1001; border: 1px solid #e2e8f0;">
+                <div
+                    style="font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; padding: 0 8px 8px 8px; font-weight: 800;">
+                    Datos Geográficos</div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-tramos" checked
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #3b82f6;">
+                    <label for="check-tramos" style="cursor: pointer; flex: 1; margin: 0;">Tramos costeros (Nivel III)</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-celdas"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #10b981;">
+                    <label for="check-celdas" style="cursor: pointer; flex: 1; margin: 0;">Celdas Litorales (Nivel I)</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-subceldas"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #f59e0b;">
+                    <label for="check-subceldas" style="cursor: pointer; flex: 1; margin: 0;">Subceldas Litorales (Nivel II)</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-oleaje"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #3b82f6;">
+                    <label for="check-oleaje" style="cursor: pointer; flex: 1; margin: 0;">Dirección de Oleaje</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-manglares"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #16a34a;">
+                    <label for="check-manglares" style="cursor: pointer; flex: 1; margin: 0;">Manglares</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-crestas"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #ff7f50;">
+                    <label for="check-crestas" style="cursor: pointer; flex: 1; margin: 0;">Crestas Arrecifales</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-pastos"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #22c55e;">
+                    <label for="check-pastos" style="cursor: pointer; flex: 1; margin: 0;">Pastos (Grado de conservación)</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-dunas"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #f59e0b;">
+                    <label for="check-dunas" style="cursor: pointer; flex: 1; margin: 0;">Dunas (Grado de conservación)</label>
+                </div>
+                <div class="overlay-option"
+                    style="padding: 8px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; gap: 10px; transition: background 0.2s;">
+                    <input type="checkbox" id="check-antropizacion"
+                        style="width: 16px; height: 16px; cursor: pointer; accent-color: #ef4444;">
+                    <label for="check-antropizacion" style="cursor: pointer; flex: 1; margin: 0;">Antropización</label>
+                </div>
+
+                <div
+                    style="border-top: 1px solid #f1f5f9; margin-top: 10px; padding-top: 10px; font-size: 0.65rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; padding-left: 8px; padding-bottom: 8px; font-weight: 800;">
+                    Capas Base</div>
+                <div class="layer-option active" data-layer="Esri Satélite"
+                    style="padding: 10px; cursor: pointer; border-radius: 8px; color: #3b82f6; background: #eff6ff; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                    <i class="fas fa-globe"></i> Esri Satélite</div>
+                <div class="layer-option" data-layer="Google Híbrido"
+                    style="padding: 10px; cursor: pointer; border-radius: 8px; color: #334155; font-size: 0.85rem; font-weight: 600; transition: all 0.2s; display: flex; align-items: center; gap: 8px;">
+                    <i class="fab fa-google"></i> Google Híbrido</div>
+            </div>
+        </div>
+
+        <button id="zoom-in" class="control-btn" title="Acercar">
+            <i class="fas fa-plus"></i>
+        </button>
+        <button id="zoom-out" class="control-btn" title="Alejar">
+            <i class="fas fa-minus"></i>
+        </button>
+
+        <div class="search-box">
+            <input type="text" id="map-search" autocomplete="off" list="search-options">
+            <datalist id="search-options"></datalist>
+            <button id="search-btn"><i class="fas fa-search"></i></button>
+        </div>
+
+        <button id="toggle-left-info" class="control-btn toggle-side-btn hidden" title="Mostrar Diagnóstico">
+            <i class="fas fa-file-alt"></i>
+        </button>
+
+        <button id="toggle-right-info" class="control-btn toggle-side-btn hidden" title="Mostrar Fotos">
+            <i class="fas fa-images"></i>
+        </button>
+
+    </div>
+
+    <!-- Legend Panel: appears when pastos/dunas/antropizacion layers are active -->
+    <div id="map-legend" style="display:none; position:absolute; bottom:30px; right:10px; z-index:1000; background:rgba(15,23,42,0.92); backdrop-filter:blur(10px); border:1px solid #334155; border-radius:12px; padding:14px 18px; color:#f1f5f9; font-family:'Inter',sans-serif; font-size:0.8rem; min-width:210px;">
+        <div id="legend-pastos" style="display:none;">
+            <div style="font-weight:700; margin-bottom:8px; color:#4ade80; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.04em;">Pastos · Prioridad</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#ef4444;border-radius:3px;flex-shrink:0;"></span>Extrema Importancia</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#f97316;border-radius:3px;flex-shrink:0;"></span>Muy importante</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#eab308;border-radius:3px;flex-shrink:0;"></span>Importante</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#94a3b8;border-radius:3px;flex-shrink:0;"></span>Sin dato</div>
+        </div>
+        <div id="legend-divider-1" style="display:none; border-top:1px solid #334155; margin:10px 0;"></div>
+        <div id="legend-dunas" style="display:none;">
+            <div style="font-weight:700; margin-bottom:8px; color:#fbbf24; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.04em;">Dunas · Estado</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#ef4444;border-radius:3px;flex-shrink:0;"></span>Pérdida continua</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#f97316;border-radius:3px;flex-shrink:0;"></span>Cambio discontinuo</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#22c55e;border-radius:3px;flex-shrink:0;"></span>Ganancia continua</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#3b82f6;border-radius:3px;flex-shrink:0;"></span>Sin cambio continuo</div>
+        </div>
+        <div id="legend-divider-2" style="display:none; border-top:1px solid #334155; margin:10px 0;"></div>
+        <div id="legend-antropizacion" style="display:none;">
+            <div style="font-weight:700; margin-bottom:8px; color:#f87171; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.04em;">Antropización</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#ef4444;border-radius:3px;flex-shrink:0;"></span>Alta (High)</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#f97316;border-radius:3px;flex-shrink:0;"></span>Moderada (Moderate)</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#eab308;border-radius:3px;flex-shrink:0;"></span>Baja (Low)</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="width:14px;height:14px;background:#22c55e;border-radius:3px;flex-shrink:0;"></span>Ninguna (None)</div>
+        </div>
+    </div>
+
+    <style>
+        .wave-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            pointer-events: none;
+        }
+        .wave-arrow svg {
+            filter: drop-shadow(0 0 2px rgba(96,165,250,0.9));
+        }
+        #map-legend {
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #map-legend.shifted {
+            right: 440px !important;
+        }
+    </style>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // UI Elements
+            const leftPanel = document.getElementById('left-panel');
+            const rightPanel = document.getElementById('right-panel');
+            const toggleLeftBtn = document.getElementById('toggle-left-info');
+            const toggleRightBtn = document.getElementById('toggle-right-info');
+            const layerMenu = document.getElementById('layer-menu');
+            const layerBtn = document.getElementById('custom-layer-btn');
+
+            // Map Setup
+            const map = L.map('map', { zoomControl: false }).setView([19.6713, -87.8732], 8);
+
+            const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 19 }).addTo(map);
+            const oceanLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 13 });
+            const googleHybrid = L.tileLayer('http://mt0.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}', { attribution: 'Map data &copy; Google', maxZoom: 20 });
+
+            const baseMaps = { "Esri Satélite": satLayer, "Esri Océanos": oceanLayer, "Google Híbrido": googleHybrid };
+
+            // Layer Toggle Logic - closes only when clicking the layer icon button
+            layerBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                layerMenu.style.display = layerMenu.style.display === 'none' ? 'block' : 'none';
+            });
+            // Prevent clicks inside the menu from closing it
+            layerMenu.addEventListener('click', (e) => e.stopPropagation());
+
+            document.querySelectorAll('.layer-option').forEach(option => {
+                option.addEventListener('click', (e) => {
+                    const layerKey = e.currentTarget.getAttribute('data-layer');
+                    Object.values(baseMaps).forEach(l => map.removeLayer(l));
+                    baseMaps[layerKey].addTo(map);
+                    document.querySelectorAll('.layer-option').forEach(opt => {
+                        opt.style.background = 'transparent';
+                        opt.style.color = '#334155';
+                    });
+                    e.currentTarget.style.background = '#eff6ff';
+                    e.currentTarget.style.color = '#3b82f6';
+                });
+            });
+
+            // Zoom Controls
+            document.getElementById('zoom-in').addEventListener('click', () => map.zoomIn());
+            document.getElementById('zoom-out').addEventListener('click', () => map.zoomOut());
+
+            // ─── Legend helper ─────────────────────────────────────────────
+            function updateLegend() {
+                const pastosOn = document.getElementById('check-pastos').checked;
+                const dunasOn  = document.getElementById('check-dunas').checked;
+                const antropOn = document.getElementById('check-antropizacion').checked;
+                
+                document.getElementById('map-legend').style.display    = (pastosOn || dunasOn || antropOn) ? 'block' : 'none';
+                document.getElementById('legend-pastos').style.display  = pastosOn ? 'block' : 'none';
+                document.getElementById('legend-dunas').style.display   = dunasOn  ? 'block' : 'none';
+                document.getElementById('legend-antropizacion').style.display = antropOn ? 'block' : 'none';
+                
+                document.getElementById('legend-divider-1').style.display = (pastosOn && (dunasOn || antropOn)) ? 'block' : 'none';
+                document.getElementById('legend-divider-2').style.display = (dunasOn && antropOn) ? 'block' : 'none';
+            }
+
+            // ─── Pastos Marinos Layer ─────────────────────────────────────
+            const PASTOS_COLORS = {
+                'Extrema Importancia': { stroke: '#991b1b', fill: '#ef4444' },
+                'Muy importante':      { stroke: '#c2410c', fill: '#f97316' },
+                'Importante':          { stroke: '#a16207', fill: '#eab308' },
+                'importante':          { stroke: '#a16207', fill: '#eab308' },
+            };
+            function pastosStyle(prioridad) {
+                const c = PASTOS_COLORS[prioridad];
+                return c
+                    ? { color: c.stroke, fillColor: c.fill, weight: 1.5, opacity: 0.9, fillOpacity: 0.55 }
+                    : { color: '#475569', fillColor: '#94a3b8', weight: 1.5, opacity: 0.8, fillOpacity: 0.45 };
+            }
+
+            let pastosLayer = null;
+            document.getElementById('check-pastos').addEventListener('change', function () {
+                if (this.checked) {
+                    if (pastosLayer) {
+                        pastosLayer.addTo(map);
+                    } else {
+                        fetch('/api/pastos/')
+                            .then(r => r.json())
+                            .then(data => {
+                                pastosLayer = L.geoJSON(data, {
+                                    pointToLayer: (feature, latlng) => {
+                                        return L.circleMarker(latlng, {
+                                            radius: 5,
+                                            ...pastosStyle(feature.properties.prioridad),
+                                            fillOpacity: 0.75
+                                        });
+                                    },
+                                    style: feature => pastosStyle(feature.properties.prioridad),
+                                    onEachFeature: (feature, layer) => {
+                                        const p = feature.properties;
+                                        const fillCol = (PASTOS_COLORS[p.prioridad] || {}).fill || '#94a3b8';
+                                        layer.bindTooltip(
+                                            `<b style="color:#16a34a;">Pastos · Grado de conservación</b><br>
+                                            <b>Nombre:</b> ${p.nombre}<br>
+                                            <b>Ecosistemas:</b> ${p.ecosistema}<br>
+                                            <b>Sitios:</b> ${p.sitios}<br>
+                                            <b>Prioridad:</b> <span style="color:${fillCol};font-weight:600;">${p.prioridad || 'Sin dato'}</span>`,
+                                            { sticky: true }
+                                        );
+                                        layer.on({
+                                            mouseover: e => e.target.setStyle({ weight: 3, fillOpacity: 0.75 }),
+                                            mouseout:  e => pastosLayer.resetStyle(e.target)
+                                        });
+                                    }
+                                }).addTo(map);
+                            });
+                    }
+                } else {
+                    if (pastosLayer) map.removeLayer(pastosLayer);
+                }
+                updateLegend();
+            });
+
+            // ─── Dunas Costeras Layer ──────────────────────────────────────
+            const DUNAS_COLORS = {
+                'Perdida continua':    { stroke: '#b91c1c', fill: '#ef4444' },
+                'Cambio discontinuo':  { stroke: '#c2410c', fill: '#f97316' },
+                'Ganancia continua':   { stroke: '#15803d', fill: '#22c55e' },
+                'Sin cambio continuo': { stroke: '#1d4ed8', fill: '#3b82f6' },
+            };
+            function dunasStyle(tipo_d) {
+                const c = DUNAS_COLORS[tipo_d];
+                return c
+                    ? { color: c.stroke, fillColor: c.fill, weight: 1.5, opacity: 0.9, fillOpacity: 0.55 }
+                    : { color: '#475569', fillColor: '#94a3b8', weight: 1.5, opacity: 0.8, fillOpacity: 0.45 };
+            }
+
+            let dunasLayer = null;
+            document.getElementById('check-dunas').addEventListener('change', function () {
+                if (this.checked) {
+                    if (dunasLayer) {
+                        dunasLayer.addTo(map);
+                    } else {
+                        fetch('/api/dunas/')
+                            .then(r => r.json())
+                            .then(data => {
+                                dunasLayer = L.geoJSON(data, {
+                                    style: feature => dunasStyle(feature.properties.tipo_d),
+                                    onEachFeature: (feature, layer) => {
+                                        const p = feature.properties;
+                                        const fillCol = (DUNAS_COLORS[p.tipo_d] || {}).fill || '#94a3b8';
+                                        layer.bindTooltip(
+                                            `<b style="color:#b45309;">Dunas · Estado de conservación</b><br>
+                                            <b>Municipio:</b> ${p.nom_mun}<br>
+                                            <b>Estado:</b> ${p.edo}<br>
+                                            <b>Tipo:</b> <span style="color:${fillCol};font-weight:600;">${p.tipo_d}</span>`,
+                                            { sticky: true }
+                                        );
+                                        layer.on({
+                                            mouseover: e => e.target.setStyle({ weight: 3, fillOpacity: 0.75 }),
+                                            mouseout:  e => dunasLayer.resetStyle(e.target)
+                                        });
+                                    }
+                                }).addTo(map);
+                            });
+                    }
+                } else {
+                    if (dunasLayer) map.removeLayer(dunasLayer);
+                }
+                updateLegend();
+            });
+
+            // ─── Antropización Layer ──────────────────────────────────────
+            const ANTROP_COLORS = {
+                'None':     { stroke: '#15803d', fill: '#22c55e' },
+                'Low':      { stroke: '#a16207', fill: '#eab308' },
+                'Moderate': { stroke: '#c2410c', fill: '#f97316' },
+                'High':     { stroke: '#b91c1c', fill: '#ef4444' },
+            };
+            function antropStyle(g_antropiz) {
+                const normVal = (g_antropiz || '').trim().toLowerCase();
+                let c = null;
+                if (normVal === 'none' || normVal === 'ninguno' || normVal === 'ninguna') {
+                    c = ANTROP_COLORS['None'];
+                } else if (normVal === 'low' || normVal === 'bajo' || normVal === 'baja') {
+                    c = ANTROP_COLORS['Low'];
+                } else if (normVal === 'moderate' || normVal === 'moderado' || normVal === 'moderada' || normVal === 'medio' || normVal === 'media') {
+                    c = ANTROP_COLORS['Moderate'];
+                } else if (normVal === 'high' || normVal === 'alto' || normVal === 'alta') {
+                    c = ANTROP_COLORS['High'];
+                }
+                
+                return c
+                    ? { color: c.stroke, fillColor: c.fill, weight: 4.5, opacity: 0.9, fillOpacity: 0.55 }
+                    : { color: '#475569', fillColor: '#94a3b8', weight: 4.5, opacity: 0.8, fillOpacity: 0.45 };
+            }
+
+            let antropLayer = null;
+            document.getElementById('check-antropizacion').addEventListener('change', function () {
+                if (this.checked) {
+                    if (antropLayer) {
+                        antropLayer.addTo(map);
+                    } else {
+                        fetch('/api/antropizacion/')
+                            .then(r => r.json())
+                            .then(data => {
+                                antropLayer = L.geoJSON(data, {
+                                    style: feature => antropStyle(feature.properties.g_antropiz),
+                                    onEachFeature: (feature, layer) => {
+                                        const p = feature.properties;
+                                        const fillCol = (ANTROP_COLORS[p.g_antropiz] || {}).fill || '#94a3b8';
+                                        
+                                        const antLabels = {
+                                            'High': 'Alta',
+                                            'Moderate': 'Moderada',
+                                            'Low': 'Baja',
+                                            'None': 'Ninguna'
+                                        };
+                                        const antLabel = antLabels[p.g_antropiz] || p.g_antropiz || 'Sin dato';
+                                        
+                                        layer.bindTooltip(
+                                            `<b style="color:#ef4444;">Antropización</b><br>
+                                            <b>Estado:</b> ${p.estado || 'N/D'}<br>
+                                            <b>Uso de suelo (ilanduse):</b> ${p.ilanduse !== null ? p.ilanduse : 'N/D'}<br>
+                                            <b>Puertos (itpuerto):</b> ${p.itpuerto !== null ? p.itpuerto : 'N/D'}<br>
+                                            <b>Estructuras artificiales (iestartif):</b> ${p.iestartif !== null ? p.iestartif : 'N/D'}<br>
+                                            <b>Grado:</b> <span style="color:${fillCol};font-weight:600;">${antLabel}</span>`,
+                                            { sticky: true }
+                                        );
+                                        layer.on({
+                                            mouseover: e => e.target.setStyle({ weight: 6.5, fillOpacity: 0.75 }),
+                                            mouseout:  e => antropLayer.resetStyle(e.target)
+                                        });
+                                    }
+                                }).addTo(map);
+                            });
+                    }
+                } else {
+                    if (antropLayer) map.removeLayer(antropLayer);
+                }
+                updateLegend();
+            });
+
+            // ─── Wave Direction Arrows ────────────────────────────────────
+            let arrowsLayer = null;
+            let arrowsVisible = false;
+            let arrowsLoaded = false;
+
+            function buildArrowIcon(deg) {
+                // Geographic rotation: deg is clockwise from North. 
+                // The base SVG elements point UP (North) at 0 deg.
+                const rotate = deg;
+                return L.divIcon({
+                    className: '',
+                    html: `<div class="wave-arrow"><svg width="12" height="12" viewBox="0 0 12 12">
+                        <g transform="rotate(${rotate}, 6, 6)">
+                            <line x1="6" y1="11" x2="6" y2="5" stroke="#93c5fd" stroke-width="1.0" stroke-linecap="round"/>
+                            <polygon points="6,2 4,7 8,7" fill="#3b82f6" stroke="#93c5fd" stroke-width="0.5"/>
+                        </g></svg></div>`,
+                    iconSize: [12, 12],
+                    iconAnchor: [6, 6]
+                });
+            }
+
+            function loadArrows() {
+                if (arrowsLoaded) return;
+                fetch('/api/modelacion/')
+                    .then(r => r.json())
+                    .then(data => {
+                        arrowsLayer = L.geoJSON(data, {
+                            pointToLayer: (feature, latlng) => {
+                                const dir = feature.properties.dir_prop;
+                                return L.marker(latlng, { icon: buildArrowIcon(dir) });
+                            },
+                            onEachFeature: (feature, layer) => {
+                                const p = feature.properties;
+                                layer.bindTooltip(
+                                    `<b>Dirección:</b> ${p.dir_prop.toFixed(1)}° | <b>Hsig:</b> ${p.hsign ? p.hsign.toFixed(2) + ' m' : 'N/D'}`,
+                                    { sticky: true }
+                                );
+                            }
+                        });
+                        arrowsLoaded = true;
+                        // If checkbox is already checked, add to map
+                        if (document.getElementById('check-oleaje').checked) {
+                            arrowsLayer.addTo(map);
+                        }
+                    });
+            }
+
+            document.getElementById('check-oleaje').addEventListener('change', function() {
+                if (this.checked) {
+                    loadArrows();
+                    if (arrowsLayer) arrowsLayer.addTo(map);
+                } else {
+                    if (arrowsLayer) map.removeLayer(arrowsLayer);
+                }
+            });
+
+            // ─── Manglares Layer ─────────────────────────────────────────────
+            let manglaresLayer = null;
+
+            document.getElementById('check-manglares').addEventListener('change', function () {
+                if (this.checked) {
+                    if (manglaresLayer) {
+                        manglaresLayer.addTo(map);
+                    } else {
+                        fetch('/api/manglares/')
+                            .then(r => r.json())
+                            .then(data => {
+                                manglaresLayer = L.geoJSON(data, {
+                                    style: { color: '#16a34a', fillColor: '#4ade80', weight: 1.5, opacity: 0.9, fillOpacity: 0.35 },
+                                    onEachFeature: (feature, layer) => {
+                                        const p = feature.properties;
+                                        const haStr = p.ha !== null ? `${p.ha.toLocaleString('es-MX')} ha` : 'N/D';
+                                        layer.bindTooltip(
+                                            `<b style="color:#16a34a;">Manglar</b><br><b>Superficie:</b> ${haStr}`,
+                                            { sticky: true }
+                                        );
+                                        layer.on({
+                                            mouseover: e => e.target.setStyle({ weight: 3, fillOpacity: 0.6 }),
+                                            mouseout: e => manglaresLayer.resetStyle(e.target)
+                                        });
+                                    }
+                                }).addTo(map);
+                            });
+                    }
+                } else {
+                    if (manglaresLayer) map.removeLayer(manglaresLayer);
+                }
+            });
+
+            // ─── Crestas Arrecifales Layer ────────────────────────────────────
+            let crestasLayer = null;
+
+            document.getElementById('check-crestas').addEventListener('change', function () {
+                if (this.checked) {
+                    if (crestasLayer) {
+                        crestasLayer.addTo(map);
+                    } else {
+                        fetch('/api/crestas/')
+                            .then(r => r.json())
+                            .then(data => {
+                                crestasLayer = L.geoJSON(data, {
+                                    style: { color: '#e05a47', fillColor: '#ff7f50', weight: 1.5, opacity: 0.9, fillOpacity: 0.4 },
+                                    onEachFeature: (feature, layer) => {
+                                        const p = feature.properties;
+                                        const areaStr = p.area !== null ? `${p.area.toLocaleString('es-MX')} m²` : 'N/D';
+                                        layer.bindTooltip(
+                                            `<b style="color:#e05a47;">Cresta Arrecifal</b><br><b>Clase:</b> ${p.nom_clase}<br><b>Área:</b> ${areaStr}`,
+                                            { sticky: true }
+                                        );
+                                        layer.on({
+                                            mouseover: e => e.target.setStyle({ weight: 3, fillOpacity: 0.6 }),
+                                            mouseout: e => crestasLayer.resetStyle(e.target)
+                                        });
+                                    }
+                                }).addTo(map);
+                            });
+                    }
+                } else {
+                    if (crestasLayer) map.removeLayer(crestasLayer);
+                }
+            });
+
+            // Tramos Layer
+            let tramosLayer = null;
+            let tramosBoundsGlobal = null;
+            let lastSelectedLayer = null; // Para resaltar el tramo seleccionado
+
+            fetch('/api/tramos/')
+                .then(r => r.json())
+                .then(data => {
+                    tramosLayer = L.geoJSON(data, {
+                        style: { color: "#3b82f6", weight: 4, opacity: 0.9 },
+                        onEachFeature: (feature, layer) => {
+                            const popup = `
+                                <div style="font-family: 'Inter', sans-serif; padding: 5px;">
+                                    <div style="font-size: 0.75rem; color: #475569; display: grid; gap: 2px;">
+                                        <div><b style="color: #6366f1;">Código:</b> ${feature.properties.cod_name}</div>
+                                        <div><b style="color: #6366f1;">Celda:</b> ${feature.properties.celda}</div>
+                                        <div><b style="color: #6366f1;">Subcelda:</b> ${feature.properties.subcelda}</div>
+                                        <div><b style="color: #6366f1;">Tipo:</b> ${feature.properties.tipo}</div>
+                                    </div>
+                                </div>`;
+                            layer.bindTooltip(popup, { sticky: true });
+                            layer.on({
+                                mouseover: e => {
+                                    if (e.target !== lastSelectedLayer) {
+                                        e.target.setStyle({ weight: 6, color: '#00d2ff', opacity: 1 });
+                                    }
+                                },
+                                mouseout: e => {
+                                    if (e.target !== lastSelectedLayer) {
+                                        tramosLayer.resetStyle(e.target);
+                                    }
+                                },
+                                click: e => {
+                                    // Resetear estilo del tramo anterior
+                                    if (lastSelectedLayer) {
+                                        tramosLayer.resetStyle(lastSelectedLayer);
+                                    }
+
+                                    // Resaltar tramo actual
+                                    const layer = e.target;
+                                    layer.setStyle({ color: '#00d2ff', weight: 5, opacity: 1 });
+                                    lastSelectedLayer = layer;
+
+                                    map.fitBounds(layer.getBounds(), { padding: [100, 100], animate: true });
+                                    fetchTramoDetalle(feature.properties.id);
+                                }
+                            });
+                        }
+                    }).addTo(map);
+
+                    // Populate datalist for autocomplete
+                    const datalist = document.getElementById('search-options');
+                    if (datalist) {
+                        data.features.forEach(f => {
+                            if (f.properties.name && f.properties.name !== "Tramo Sin Nombre") {
+                                const option = document.createElement('option');
+                                option.value = f.properties.name;
+                                datalist.appendChild(option);
+                            }
+                        });
+                    }
+
+                    document.getElementById('check-tramos').addEventListener('change', e => {
+                        if (e.target.checked) {
+                            map.addLayer(tramosLayer);
+                        } else {
+                            map.removeLayer(tramosLayer);
+                            // También apagar fotos si se apagan las líneas
+                            if (window.photoMarkersLayer) {
+                                map.removeLayer(window.photoMarkersLayer);
+                            }
+                        }
+                    });
+
+                    if (data.features.length > 0) {
+                        tramosBoundsGlobal = tramosLayer.getBounds();
+                        // Forzar recalculación del tamaño del contenedor
+                        // y diferir al siguiente frame para que el DOM esté resuelto
+                        requestAnimationFrame(() => {
+                            map.invalidateSize(false);
+                        });
+                    }
+                })
+                .catch(err => {
+                    console.error("Error loading tramos:", err);
+                    map.setView([20.6078, -87.9817], 8);
+                });
+
+            // Helper to assign a unique, beautiful color based on subcelda code
+            function getColorByCode(code) {
+                if (!code) return '#f59e0b';
+                const colors = [
+                    '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899', 
+                    '#14b8a6', '#f97316', '#06b6d4', '#6366f1',
+                    '#a855f7', '#0ea5e9', '#d946ef', '#f43f5e', '#84cc16'
+                ];
+                let hash = 0;
+                for (let i = 0; i < code.length; i++) {
+                    hash = code.charCodeAt(i) + ((hash << 5) - hash);
+                }
+                const index = Math.abs(hash) % colors.length;
+                return colors[index];
+            }
+
+            // Celdas Layer
+            let celdasLayer = null;
+            let lastSelectedCeldaLayer = null;
+
+            fetch('/api/celdas/')
+                .then(r => r.json())
+                .then(data => {
+                    celdasLayer = L.geoJSON(data, {
+                        style: { color: "#10b981", weight: 2, opacity: 0.8, fill: true, fillOpacity: 0, dashArray: "5, 5" },
+                        onEachFeature: (feature, layer) => {
+                            const popup = `
+                                <div style="font-family: 'Inter', sans-serif; padding: 5px;">
+                                    <div style="font-size: 0.75rem; color: #475569; display: grid; gap: 2px;">
+                                        <div><b style="color: #10b981;">Código:</b> ${feature.properties.codigo}</div>
+                                        <div><b style="color: #10b981;">Nombre:</b> ${feature.properties.nombre || 'Sin nombre'}</div>
+                                    </div>
+                                </div>`;
+                            layer.bindTooltip(popup, { sticky: true });
+                            layer.on({
+                                mouseover: e => {
+                                    if (e.target !== lastSelectedCeldaLayer) {
+                                        e.target.setStyle({ weight: 4, color: '#34d399', fill: false, fillOpacity: 0, dashArray: "5, 5" });
+                                    }
+                                },
+                                mouseout: e => {
+                                    if (e.target !== lastSelectedCeldaLayer) {
+                                        celdasLayer.resetStyle(e.target);
+                                    }
+                                },
+                                click: e => {
+                                    if (lastSelectedCeldaLayer) celdasLayer.resetStyle(lastSelectedCeldaLayer);
+                                    if (lastSelectedLayer && tramosLayer) { tramosLayer.resetStyle(lastSelectedLayer); lastSelectedLayer = null; }
+                                    const layer = e.target;
+                                    layer.setStyle({ color: '#059669', weight: 4, fill: false, fillOpacity: 0, dashArray: "5, 5" });
+                                    lastSelectedCeldaLayer = layer;
+                                    map.fitBounds(layer.getBounds(), { padding: [100, 100], animate: true });
+                                    fetchCeldaDetalle(feature.properties.id);
+                                }
+                            });
+                        }
+                    }); // NOT added to map by default
+
+                    document.getElementById('check-celdas').addEventListener('change', e => {
+                        if (e.target.checked) {
+                            map.addLayer(celdasLayer);
+                        } else {
+                            map.removeLayer(celdasLayer);
+                            if (window.photoMarkersLayer) map.removeLayer(window.photoMarkersLayer);
+                            resetSidebars();
+                        }
+                    });
+                });
+
+            // Subceldas Layer
+            let subceldasLayer = null;
+            let lastSelectedSubceldaLayer = null;
+
+            fetch('/api/subceldas/')
+                .then(r => r.json())
+                .then(data => {
+                    subceldasLayer = L.geoJSON(data, {
+                        style: feature => {
+                            const color = getColorByCode(feature.properties.codigo);
+                            return { color: color, fillColor: color, weight: 2, opacity: 0.8, fillOpacity: 0.15 };
+                        },
+                        onEachFeature: (feature, layer) => {
+                            const color = getColorByCode(feature.properties.codigo);
+                            const popup = `
+                                <div style="font-family: 'Inter', sans-serif; padding: 5px;">
+                                    <div style="font-size: 0.75rem; color: #475569; display: grid; gap: 2px;">
+                                        <div><b style="color: ${color};">Código:</b> ${feature.properties.codigo}</div>
+                                        <div><b style="color: ${color};">Nombre:</b> ${feature.properties.nombre || 'Sin nombre'}</div>
+                                        <div><b style="color: ${color};">Celda:</b> ${feature.properties.celda}</div>
+                                    </div>
+                                </div>`;
+                            layer.bindTooltip(popup, { sticky: true });
+                            layer.on({
+                                mouseover: e => {
+                                    if (e.target !== lastSelectedSubceldaLayer) {
+                                        const color = getColorByCode(feature.properties.codigo);
+                                        e.target.setStyle({ weight: 3, color: color, fillOpacity: 0.35 });
+                                    }
+                                },
+                                mouseout: e => {
+                                    if (e.target !== lastSelectedSubceldaLayer) {
+                                        subceldasLayer.resetStyle(e.target);
+                                    }
+                                },
+                                click: e => {
+                                    if (lastSelectedSubceldaLayer) subceldasLayer.resetStyle(lastSelectedSubceldaLayer);
+                                    if (lastSelectedCeldaLayer && celdasLayer) { celdasLayer.resetStyle(lastSelectedCeldaLayer); lastSelectedCeldaLayer = null; }
+                                    if (lastSelectedLayer && tramosLayer) { tramosLayer.resetStyle(lastSelectedLayer); lastSelectedLayer = null; }
+
+                                    const layer = e.target;
+                                    const color = getColorByCode(feature.properties.codigo);
+                                    layer.setStyle({ color: color, weight: 3, fillOpacity: 0.45 });
+                                    lastSelectedSubceldaLayer = layer;
+
+                                    map.fitBounds(layer.getBounds(), { padding: [100, 100], animate: true });
+                                    fetchSubceldaDetalle(feature.properties.id);
+                                }
+                            });
+                        }
+                    }); // NOT added to map by default
+
+                    document.getElementById('check-subceldas').addEventListener('change', e => {
+                        if (e.target.checked) {
+                            map.addLayer(subceldasLayer);
+                        } else {
+                            map.removeLayer(subceldasLayer);
+                            if (window.photoMarkersLayer) map.removeLayer(window.photoMarkersLayer);
+                            resetSidebars();
+                        }
+                    });
+                });
+
+            // Sidebar Details
+            function resetSidebars() {
+                document.getElementById('info-title').innerText = 'Selecciona un elemento';
+                document.getElementById('info-content').innerHTML = '<p class="empty-state">Haz clic en un elemento del mapa para ver su diagnóstico.</p>';
+                document.getElementById('photos-container').innerHTML = '<p class="empty-state">Selecciona un tramo para explorar la galería de fotos.</p>';
+                leftPanel.classList.add('hidden');
+                rightPanel.classList.add('hidden');
+                updateToggles();
+            }
+
+            function updateSidebarAndPhotos(data) {
+                document.getElementById('info-title').innerText = `${data.name}`;
+                document.getElementById('info-content').innerHTML = `
+                            <div class="accordion">
+                                <div class="accordion-item active">
+                                    <div class="accordion-header">
+                                        <span><i class="fas fa-layer-group"></i> Niveles de análisis</span>
+                                        <i class="fas fa-chevron-down"></i>
+                                    </div>
+                                    <div class="accordion-body">${data.niveles_analisis}</div>
+                                </div>
+                                <div class="accordion-item">
+                                    <div class="accordion-header">
+                                        <span><i class="fas fa-database"></i> Datos Generales</span>
+                                        <i class="fas fa-chevron-down"></i>
+                                    </div>
+                                    <div class="accordion-body">${data.datos_generales}</div>
+                                </div>
+                                <div class="accordion-item active">
+                                    <div class="accordion-header">
+                                        <span><i class="fas fa-clipboard-list"></i> Lineamientos</span>
+                                        <i class="fas fa-chevron-down"></i>
+                                    </div>
+                                    <div class="accordion-body">
+                                        ${data.lineamientos}
+                                        ${data.report_url ? `
+                                        <div class="lineamientos-actions">
+                                            <a href="${data.report_url}" class="btn-download-report" download>
+                                                <i class="fas fa-file-pdf"></i> Descargar reporte
+                                            </a>
+                                        </div>` : ''}
+                                    </div>
+                                </div>
+                            </div>`;
+
+                document.getElementById('info-content').querySelectorAll('.accordion-header').forEach(h => {
+                    h.addEventListener('click', () => h.parentElement.classList.toggle('active'));
+                });
+
+                document.getElementById('info-content').querySelectorAll('.nested-header').forEach(h => {
+                    h.addEventListener('click', () => h.parentElement.classList.toggle('active'));
+                });
+
+                // Limpiar marcadores de fotos anteriores
+                if (window.photoMarkersLayer) {
+                    map.removeLayer(window.photoMarkersLayer);
+                }
+                window.photoMarkersLayer = L.layerGroup().addTo(map);
+
+                // Renderizar Fotos en el panel derecho y Marcadores en el mapa
+                const photosContainer = document.getElementById('photos-container');
+                if (data.photos && data.photos.length > 0) {
+                    photosContainer.innerHTML = data.photos.map(p => `
+                                <div class="photo-card" id="photo-${p.nombre.replace(/[^a-z0-9]/gi, '_')}" data-full-img="/api/fotos/${p.nombre}">
+                                    <img src="/api/fotos/${p.nombre}" alt="${p.nombre}">
+                                </div>
+                            `).join('');
+
+                    // Icono de cámara normal (pequeño)
+                    const cameraIcon = L.divIcon({
+                        html: '<i class="fas fa-camera" style="color: #004b87; font-size: 14px; text-shadow: 0 0 3px white;"></i>',
+                        className: 'custom-photo-icon',
+                        iconSize: [14, 14],
+                        iconAnchor: [7, 7]
+                    });
+
+                    // Icono de cámara hover (mediano, cian)
+                    const hoverCameraIcon = L.divIcon({
+                        html: '<i class="fas fa-camera" style="color: #00a9e0; font-size: 20px; text-shadow: 0 0 4px white; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.3));"></i>',
+                        className: 'custom-photo-icon-hover',
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10]
+                    });
+
+                    // Icono de cámara seleccionado (más grande y resaltado)
+                    const selectedCameraIcon = L.divIcon({
+                        html: '<i class="fas fa-camera" style="color: #00a9e0; font-size: 24px; text-shadow: 0 0 5px white; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));"></i>',
+                        className: 'custom-photo-icon-selected',
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    });
+
+                    // Guardar mapa de nombre → marker para acceso desde las tarjetas
+                    window.photoMarkerMap = {};
+
+                    data.photos.forEach(p => {
+                        if (p.lat && p.lon) {
+                            const marker = L.marker([p.lat, p.lon], { icon: cameraIcon }).addTo(window.photoMarkersLayer);
+                            window.photoMarkerMap[p.nombre] = { marker, selected: false };
+
+                            marker.on('click', () => {
+                                // Resetear icono de todos los marcadores
+                                window.photoMarkersLayer.eachLayer(layer => layer.setIcon(cameraIcon));
+                                Object.values(window.photoMarkerMap).forEach(m => m.selected = false);
+
+                                // Resaltar el marcador actual
+                                marker.setIcon(selectedCameraIcon);
+                                window.photoMarkerMap[p.nombre].selected = true;
+
+                                // Zoom al marcador
+                                map.flyTo([p.lat, p.lon], 17, { animate: true, duration: 0.8 });
+
+                                // Resaltar en el sidebar
+                                const safeId = `photo-${p.nombre.replace(/[^a-z0-9]/gi, '_')}`;
+                                const card = document.getElementById(safeId);
+                                if (card) {
+                                    document.querySelectorAll('.photo-card').forEach(c => c.classList.remove('active'));
+                                    card.classList.add('active');
+                                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }
+                            });
+                        }
+                    });
+
+                    // Hover en tarjetas del sidebar → resaltar marcador en mapa
+                    document.querySelectorAll('.photo-card').forEach(card => {
+                        const nombre = card.id.replace('photo-', '').replace(/_/g, '.');
+                        // Buscar el nombre real que coincida con el id sanitizado
+                        const matchedName = Object.keys(window.photoMarkerMap).find(n =>
+                            n.replace(/[^a-z0-9]/gi, '_') === card.id.replace('photo-', '')
+                        );
+                        if (!matchedName) return;
+
+                        card.addEventListener('mouseenter', () => {
+                            const entry = window.photoMarkerMap[matchedName];
+                            if (entry && !entry.selected) {
+                                entry.marker.setIcon(hoverCameraIcon);
+                            }
+                        });
+                        card.addEventListener('mouseleave', () => {
+                            const entry = window.photoMarkerMap[matchedName];
+                            if (entry && !entry.selected) {
+                                entry.marker.setIcon(cameraIcon);
+                            }
+                        });
+                    });
+                } else {
+                    photosContainer.innerHTML = '<p class="empty-state">No hay fotos para este tramo/celda.</p>';
+                }
+
+                leftPanel.classList.remove('hidden');
+                rightPanel.classList.remove('hidden');
+                updateToggles();
+            }
+
+            function fetchTramoDetalle(id) {
+                fetch(`/api/tramos/${id}/`)
+                    .then(r => r.json())
+                    .then(data => updateSidebarAndPhotos(data));
+            }
+
+            function fetchCeldaDetalle(id) {
+                fetch(`/api/celdas/${id}/`)
+                    .then(r => r.json())
+                    .then(data => updateSidebarAndPhotos(data));
+            }
+
+            function fetchSubceldaDetalle(id) {
+                fetch(`/api/subceldas/${id}/`)
+                    .then(r => r.json())
+                    .then(data => updateSidebarAndPhotos(data));
+            }
+
+            // UI Actions
+            document.getElementById('close-left').onclick = () => { leftPanel.classList.add('hidden'); updateToggles(); };
+            document.getElementById('close-right').onclick = () => {
+                rightPanel.classList.add('hidden');
+                updateToggles();
+                // Apagar fotos al cerrar el panel
+                if (window.photoMarkersLayer) {
+                    map.removeLayer(window.photoMarkersLayer);
+                }
+            };
+            toggleLeftBtn.onclick = () => { leftPanel.classList.toggle('hidden'); updateToggles(); };
+            toggleRightBtn.onclick = () => {
+                rightPanel.classList.toggle('hidden');
+                updateToggles();
+
+                if (window.photoMarkersLayer) {
+                    if (rightPanel.classList.contains('hidden')) {
+                        map.removeLayer(window.photoMarkersLayer);
+                    } else {
+                        map.addLayer(window.photoMarkersLayer);
+                    }
+                }
+            };
+
+            function updateToggles() {
+                toggleLeftBtn.classList.toggle('hidden', !leftPanel.classList.contains('hidden'));
+                toggleRightBtn.classList.toggle('hidden', !rightPanel.classList.contains('hidden'));
+
+                // Ajustar la posición de la leyenda según la visibilidad del panel de fotos (derecho)
+                const legend = document.getElementById('map-legend');
+                if (legend) {
+                    if (rightPanel.classList.contains('hidden')) {
+                        legend.classList.remove('shifted');
+                    } else {
+                        legend.classList.add('shifted');
+                    }
+                }
+            }
+
+            document.getElementById('initial-view').onclick = () => {
+                // 1. Restablecer vista del mapa a la vista inicial
+                if (tramosBoundsGlobal) {
+                    map.fitBounds(tramosBoundsGlobal, { padding: [30, 30], animate: true, duration: 1.2 });
+                } else {
+                    map.flyTo([19.6713, -87.8732], 7, { animate: true, duration: 1.2 });
+                }
+
+                // 2. Cerrar paneles laterales
+                leftPanel.classList.add('hidden');
+                rightPanel.classList.add('hidden');
+                updateToggles();
+
+                // 3. Cerrar gestor de capas si está abierto
+                layerMenu.style.display = 'none';
+
+                // 4. Limpiar marcadores de fotos
+                if (window.photoMarkersLayer) {
+                    map.removeLayer(window.photoMarkersLayer);
+                    window.photoMarkersLayer = null;
+                }
+
+                // 5. Restablecer estilos de selección de tramos
+                if (lastSelectedLayer && tramosLayer) {
+                    tramosLayer.resetStyle(lastSelectedLayer);
+                    lastSelectedLayer = null;
+                }
+
+                // 6. Restablecer estilos de selección de celdas
+                if (lastSelectedCeldaLayer && celdasLayer) {
+                    celdasLayer.resetStyle(lastSelectedCeldaLayer);
+                    lastSelectedCeldaLayer = null;
+                }
+
+                // 7. Restablecer estilos de selección de subceldas
+                if (lastSelectedSubceldaLayer && subceldasLayer) {
+                    subceldasLayer.resetStyle(lastSelectedSubceldaLayer);
+                    lastSelectedSubceldaLayer = null;
+                }
+
+                // 8. Desactivar capas opcionales y desmarcar sus checkboxes
+                const optionalLayers = [
+                    { id: 'check-celdas',    layer: celdasLayer },
+                    { id: 'check-subceldas', layer: subceldasLayer },
+                    { id: 'check-oleaje',    layer: null },  // oleaje/modelacion se maneja por su variable
+                    { id: 'check-manglares', layer: null },
+                    { id: 'check-crestas',   layer: null },
+                    { id: 'check-pastos',    layer: null },
+                    { id: 'check-dunas',     layer: null },
+                ];
+                optionalLayers.forEach(({ id, layer }) => {
+                    const chk = document.getElementById(id);
+                    if (chk && chk.checked) {
+                        chk.checked = false;
+                        chk.dispatchEvent(new Event('change'));
+                    }
+                });
+
+                // 9. Limpiar contenido del sidebar
+                document.getElementById('info-title').innerText = 'Selecciona un elemento';
+                document.getElementById('info-content').innerHTML = '<p class="empty-state">Haz clic en un elemento del mapa para ver su diagnóstico.</p>';
+                document.getElementById('photos-container').innerHTML = '<p class="empty-state">Selecciona un tramo para explorar la galería de fotos.</p>';
+
+                // 10. Ocultar botones toggle de los sidebars (pueden aparecer tras los change events)
+                toggleLeftBtn.classList.add('hidden');
+                toggleRightBtn.classList.add('hidden');
+            };
+
+            // Search
+            document.getElementById('search-btn').onclick = () => doSearch();
+            document.getElementById('map-search').onkeypress = (e) => { if (e.key === 'Enter') doSearch(); };
+
+            function doSearch() {
+                const term = document.getElementById('map-search').value.toLowerCase().trim();
+                if (!term || !tramosLayer) return;
+                
+                const removeAccents = (str) => {
+                    return str ? str.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+                };
+                const cleanTerm = removeAccents(term);
+
+                let found = [];
+                tramosLayer.eachLayer(l => {
+                    // Buscar en la columna 'name' de tc_qr_n3 (y en cod_name por si acaso)
+                    const props = l.feature.properties;
+                    const searchableText = removeAccents(props.name + " " + props.cod_name).toLowerCase();
+                    
+                    if (searchableText.includes(cleanTerm)) {
+                        found.push(l);
+                    }
+                });
+
+                if (found.length > 0) {
+                    map.flyToBounds(L.featureGroup(found).getBounds(), { padding: [100, 100], duration: 1.5 });
+                } else {
+                    alert("No se encontró ningún tramo con ese nombre (" + term + ").");
+                }
+            }
+        });
+
+        // Photo Modal Logic
+        const photoModal = document.getElementById('photo-modal');
+        const modalImg = document.getElementById('modal-img');
+        const modalCaption = document.getElementById('modal-caption');
+
+        document.getElementById('photos-container').onclick = (e) => {
+            const card = e.target.closest('.photo-card');
+            if (card) {
+                modalImg.src = card.dataset.fullImg;
+                modalCaption.innerText = card.dataset.caption || "";
+                photoModal.style.display = 'flex';
+            }
+        };
+
+        document.getElementById('close-modal').onclick = () => photoModal.style.display = 'none';
+        photoModal.onclick = (e) => { if (e.target === photoModal) photoModal.style.display = 'none'; };
+    </script>
+</body>
+
+</html>
