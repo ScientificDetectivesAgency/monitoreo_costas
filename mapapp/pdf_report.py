@@ -255,40 +255,11 @@ def build_lineamientos_pdf(report_data):
         )
     )
 
-    # Metadata summary table
-    meta_rows = []
-    for label, value in report_data.get("metadata", []):
-        val_str = str(value).strip() if value not in (None, "") else "No disponible"
-        meta_rows.append(
-            [
-                Paragraph(escape(str(label)), meta_label_style),
-                Paragraph(escape(val_str), meta_val_style),
-            ]
-        )
-
     usable_w = letter[0] - 3.6 * cm
-    if meta_rows:
-        meta_table = Table(meta_rows, colWidths=[usable_w * 0.34, usable_w * 0.66])
-        meta_table.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), SLATE_BG),
-                    ("BOX", (0, 0), (-1, -1), 0.6, SLATE_BORDER),
-                    ("INNERGRID", (0, 0), (-1, -1), 0.4, SLATE_BORDER),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 7),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-                    ("TOPPADDING", (0, 0), (-1, -1), 5),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                ]
-            )
-        )
-        story.append(meta_table)
-        story.append(Spacer(1, 14))
 
-    for sec_title, sec_content in report_data.get("sections", []):
+    def build_section_banner(title_text):
         banner = Table(
-            [[Paragraph(escape(sec_title.upper()), section_header_style)]],
+            [[Paragraph(escape(title_text.upper()), section_header_style)]],
             colWidths=[usable_w],
         )
         banner.setStyle(
@@ -303,7 +274,54 @@ def build_lineamientos_pdf(report_data):
             )
         )
         banner.keepWithNext = True
-        story.append(banner)
+        return banner
+
+    def build_kv_table(pairs):
+        rows = []
+        for label, value in pairs:
+            val_str = str(value).strip() if value not in (None, "") else "No disponible"
+            rows.append(
+                [
+                    Paragraph(escape(str(label)), meta_label_style),
+                    Paragraph(escape(val_str), meta_val_style),
+                ]
+            )
+        if not rows:
+            return None
+        table = Table(rows, colWidths=[usable_w * 0.36, usable_w * 0.64])
+        style_cmds = [
+            ("BOX", (0, 0), (-1, -1), 0.6, SLATE_BORDER),
+            ("INNERGRID", (0, 0), (-1, -1), 0.4, SLATE_BORDER),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]
+        for idx in range(len(rows)):
+            bg = SLATE_BG if idx % 2 == 0 else colors.white
+            style_cmds.append(("BACKGROUND", (0, idx), (-1, idx), bg))
+        table.setStyle(TableStyle(style_cmds))
+        return table
+
+    # Niveles de análisis
+    meta_table = build_kv_table(report_data.get("metadata", []))
+    if meta_table:
+        story.append(build_section_banner("Niveles de análisis"))
+        story.append(Spacer(1, 4))
+        story.append(meta_table)
+        story.append(Spacer(1, 12))
+
+    # Datos generales
+    datos_table = build_kv_table(report_data.get("datos_generales", []))
+    if datos_table:
+        story.append(build_section_banner("Datos Generales"))
+        story.append(Spacer(1, 4))
+        story.append(datos_table)
+        story.append(Spacer(1, 14))
+
+    for sec_title, sec_content in report_data.get("sections", []):
+        story.append(build_section_banner(sec_title))
         story.append(Spacer(1, 6))
 
         blocks = _split_lineamiento_blocks(sec_content)

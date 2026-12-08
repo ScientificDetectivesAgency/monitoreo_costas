@@ -60,6 +60,12 @@ LINEAMIENTO_TITLES = [
 ]
 
 
+def build_section_cards_html(items):
+    """Build .section-content HTML from (title, value) pairs using card_simple."""
+    cards = "".join(card_simple(title, val) for title, val in items)
+    return f'<div class="section-content">{cards}</div>'
+
+
 def build_lineamientos_html(sections):
     """Build nested accordion HTML from (title, content) lineamientos pairs."""
     items = "".join(lineamiento_item(title, content) for title, content in sections)
@@ -69,6 +75,100 @@ def build_lineamientos_html(sections):
         f"{items}"
         "</div>"
     )
+
+
+def _get_tramo_niveles(tramo):
+    return [
+        ("Código Celda-Subcelda-Tramo", tramo.cod_name),
+        ("Celda", tramo.celda),
+        ("Subcelda", tramo.subcelda),
+    ]
+
+
+def _get_tramo_datos_generales(tramo):
+    return [
+        ("Tipo geomorfológico", tramo.t_geomo),
+        ("Subtipo geomorfológico y descripción", tramo.subtipo),
+        ("Tipo de playa", tramo.t_playa),
+        ("Nivel energético del oleaje", tramo.n_energi),
+        ("Dirección del transporte litoral", tramo.d_t_lito),
+        ("Magnitud del transporte litoral (m³/año)", tramo.magn_m3a),
+        ("Fuente sedimentaria principal", tramo.fuentsed),
+        ("Sumidero sedimentario principal", tramo.sumidero),
+        ("Balance sedimentario neto (m³/año)", tramo.bal_m3a),
+        ("Estado de conservación costera", tramo.est_cost),
+        ("Tasa de erosión/acreción documentada (m/año)", tramo.eros_acr),
+        ("Infraestructura arrecifal (SAM)", tramo.inf_arre),
+        ("Infraestructura de manglar", tramo.inf_mang),
+        ("Presión antrópica", tramo.p_antrop),
+        ("Conectividad sedimentaria con tramos vecinos", tramo.conectiv),
+        ("Incertidumbre técnica", tramo.incertid),
+        ("Tipo y calidad de evidencia", tramo.evidenci),
+        ("Municipios intersectados", tramo.municip),
+        ("Áreas Naturales Protegidas intersectadas", tramo.anps),
+        ("Longitud del tramo (km)", tramo.longitud),
+        ("Calidad de agua", tramo.cal_agua),
+        ("δ¹⁵N (‰) — valores asociados", tramo.d15n),
+        ("Estado de conservación de dunas", tramo.est_dun),
+        ("Estado de conservación de pastos marinos", tramo.est_pmr),
+        ("Estado de conservación de manglar", tramo.est_mgl),
+        ("Altura significativa promedio de la ola (m)", tramo.hs_m),
+        ("Grado de Antropización", tramo.g_antrop),
+        ("Sitios con potencial de energía marina (Oleaje / OTEC)", tramo.en_mar),
+        ("Hs_b modelado en rompiente (m)", tramo.hsb_m),
+        ("α_b modelado en rompiente (°)", tramo.alpha_b),
+        ("Sentido neto modelado SWAN+CERC", tramo.sent_net),
+        ("Q_l modelado (m³/año de volumen, persist. 0.65)", tramo.ql_m3yr),
+    ]
+
+
+def _get_celda_niveles(celda):
+    return [
+        ("Código de Celda", celda.codigo),
+        ("Nombre de la Celda", celda.nombre),
+        ("Número de Subceldas", celda.n_sub),
+        ("Subceldas que componen la celda", celda.subceldas),
+    ]
+
+
+def _get_celda_datos_generales(celda):
+    return [
+        ("Número de Tramos", celda.n_tramo),
+        ("Longitud convoluta de costa (km)", celda.lon_km),
+        ("Tramos que componen la celda", celda.tramos),
+        ("Caracterización del sistema costero", celda.sistema),
+        ("Procesos sedimentarios dominantes", celda.procesos),
+        ("Estado del sistema arrecifal mesoamericano", celda.arrecife),
+        ("Estado del manglar", celda.manglar),
+        ("Asunto principal de la celda", celda.asuprinc),
+        ("Estado general de conservación", celda.estconsv),
+        ("Tipos geomorfológicos presentes", celda.t_geomos),
+        ("Municipios intersectados", celda.municip),
+        ("Áreas naturales protegidas intersectadas", celda.anps),
+    ]
+
+
+def _get_subcelda_niveles(subcelda):
+    return [
+        ("Código de Subcelda", subcelda.codigo),
+        ("Código de Celda Padre", subcelda.celda),
+        ("Nombre de la Subcelda", subcelda.nombre),
+        ("Nombre de la Celda Padre", subcelda.nomcelda),
+    ]
+
+
+def _get_subcelda_datos_generales(subcelda):
+    return [
+        ("Número de Tramos", subcelda.n_tramo),
+        ("Longitud convoluta de costa (km)", subcelda.lon_km),
+        ("Tramos que componen la subcelda", subcelda.tramos),
+        ("Arquetipo doctrinal predominante", subcelda.arquetip),
+        ("Caracterización de la subcelda", subcelda.caracter),
+        ("Tipos geomorfológicos presentes", subcelda.t_geomos),
+        ("Municipios intersectados", subcelda.municip),
+        ("Áreas naturales protegidas intersectadas", subcelda.anps),
+        ("Lineamientos de Control de Erosión (vista completa)", subcelda.c_eros),
+    ]
 
 
 def _get_tramo_lineamientos_sections(tramo):
@@ -93,22 +193,15 @@ def _get_tramo_lineamientos_sections(tramo):
 
 
 def _get_report_data(tipo, pk):
-    """Return structured metadata and lineamientos sections for PDF generation."""
+    """Return structured metadata, datos generales, and lineamientos for PDF generation."""
     if tipo == "tramo":
         tramo = get_object_or_404(TcQrN3, pk=pk)
         return {
             "nivel_label": "Tramo Costero (Nivel 3)",
             "nombre": tramo.name or f"Tramo {tramo.cod_name or tramo.id}",
             "codigo": tramo.cod_name or str(tramo.id),
-            "metadata": [
-                ("Código Celda-Subcelda-Tramo", tramo.cod_name),
-                ("Celda", tramo.celda),
-                ("Subcelda", tramo.subcelda),
-                ("Municipios intersectados", tramo.municip),
-                ("Áreas Naturales Protegidas", tramo.anps),
-                ("Longitud del tramo (km)", tramo.longitud),
-                ("Tipo geomorfológico", tramo.t_geomo),
-            ],
+            "metadata": _get_tramo_niveles(tramo),
+            "datos_generales": _get_tramo_datos_generales(tramo),
             "sections": _get_tramo_lineamientos_sections(tramo),
         }
     if tipo == "celda":
@@ -125,14 +218,8 @@ def _get_report_data(tipo, pk):
             "nivel_label": "Celda Litoral (Nivel 1)",
             "nombre": celda.nombre or f"Celda {celda.codigo}",
             "codigo": celda.codigo or str(celda.id),
-            "metadata": [
-                ("Código de Celda", celda.codigo),
-                ("Número de Subceldas", celda.n_sub),
-                ("Número de Tramos", celda.n_tramo),
-                ("Longitud convoluta (km)", celda.lon_km),
-                ("Municipios intersectados", celda.municip),
-                ("Áreas Naturales Protegidas", celda.anps),
-            ],
+            "metadata": _get_celda_niveles(celda),
+            "datos_generales": _get_celda_datos_generales(celda),
             "sections": list(zip(LINEAMIENTO_TITLES, values)),
         }
     if tipo == "subcelda":
@@ -145,19 +232,12 @@ def _get_report_data(tipo, pk):
             subcelda.gesries,
             subcelda.gobgest,
         ]
-        celda_padre = f"{subcelda.celda or ''} {subcelda.nomcelda or ''}".strip()
         return {
             "nivel_label": "Subcelda Litoral (Nivel 2)",
             "nombre": subcelda.nombre or f"Subcelda {subcelda.codigo}",
             "codigo": subcelda.codigo or str(subcelda.id),
-            "metadata": [
-                ("Código de Subcelda", subcelda.codigo),
-                ("Celda Padre", celda_padre or "No disponible"),
-                ("Número de Tramos", subcelda.n_tramo),
-                ("Longitud convoluta (km)", subcelda.lon_km),
-                ("Municipios intersectados", subcelda.municip),
-                ("Áreas Naturales Protegidas", subcelda.anps),
-            ],
+            "metadata": _get_subcelda_niveles(subcelda),
+            "datos_generales": _get_subcelda_datos_generales(subcelda),
             "sections": list(zip(LINEAMIENTO_TITLES, values)),
         }
     raise Http404("Tipo de elemento no válido")
@@ -292,57 +372,9 @@ def api_tramos(request):
 
 def api_tramo_detalle(request, pk):
     tramo = get_object_or_404(TcQrN3, pk=pk)
-    
-    def card(title, val):
-        return f"<div class='data-card' style='background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:8px; margin-bottom:8px;'><div class='data-title' style='font-size: 0.75rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; font-weight: 600;'>{title}</div><div class='data-val' style='font-weight: 500; color: #1e293b; font-size: 0.95rem;'>{val or 'No disponible'}</div></div>"
 
-    def card_simple(title, val):
-        return f"<div class='data-item' style='margin-bottom:10px; background:#ffffff; border-radius:6px; padding:8px 10px;'><div style='font-size: 0.65rem; color: #64748b; text-transform: uppercase; font-weight: 600; display: block; margin-bottom: 2px; letter-spacing: 0.05em;'>{title}</div><div style='color: #1e293b; font-size: 0.9rem; font-weight: 400;'>{val or 'No disponible'}</div></div>"
-
-    niveles_analisis = f"""
-    <div class="section-content">
-        {card_simple("Código Celda-Subcelda-Tramo", tramo.cod_name)}
-        {card_simple("Celda", tramo.celda)}
-        {card_simple("Subcelda", tramo.subcelda)}
-    </div>
-    """
-
-    datos_generales = f"""
-    <div class="section-content">
-        {card_simple("Tipo geomorfológico", tramo.t_geomo)}
-        {card_simple("Subtipo geomorfológico y descripción", tramo.subtipo)}
-        {card_simple("Tipo de playa", tramo.t_playa)}
-        {card_simple("Nivel energético del oleaje", tramo.n_energi)}
-        {card_simple("Dirección del transporte litoral", tramo.d_t_lito)}
-        {card_simple("Magnitud del transporte litoral (m³/año)", tramo.magn_m3a)}
-        {card_simple("Fuente sedimentaria principal", tramo.fuentsed)}
-        {card_simple("Sumidero sedimentario principal", tramo.sumidero)}
-        {card_simple("Balance sedimentario neto (m³/año)", tramo.bal_m3a)}
-        {card_simple("Estado de conservación costera", tramo.est_cost)}
-        {card_simple("Tasa de erosión/acreción documentada (m/año)", tramo.eros_acr)}
-        {card_simple("Infraestructura arrecifal (SAM)", tramo.inf_arre)}
-        {card_simple("Infraestructura de manglar", tramo.inf_mang)}
-        {card_simple("Presión antrópica", tramo.p_antrop)}
-        {card_simple("Conectividad sedimentaria con tramos vecinos", tramo.conectiv)}
-        {card_simple("Incertidumbre técnica", tramo.incertid)}
-        {card_simple("Tipo y calidad de evidencia", tramo.evidenci)}
-        {card_simple("Municipios intersectados", tramo.municip)}
-        {card_simple("Áreas Naturales Protegidas intersectadas", tramo.anps)}
-        {card_simple("Longitud del tramo (km)", tramo.longitud)}
-        {card_simple("Calidad de agua", tramo.cal_agua)}
-        {card_simple("δ¹⁵N (‰) — valores asociados", tramo.d15n)}
-        {card_simple("Estado de conservación de dunas", tramo.est_dun)}
-        {card_simple("Estado de conservación de pastos marinos", tramo.est_pmr)}
-        {card_simple("Estado de conservación de manglar", tramo.est_mgl)}
-        {card_simple("Altura significativa promedio de la ola (m)", tramo.hs_m)}
-        {card_simple("Grado de Antropización", tramo.g_antrop)}
-        {card_simple("Sitios con potencial de energía marina (Oleaje / OTEC)", tramo.en_mar)}
-        {card_simple("Hs_b modelado en rompiente (m)", tramo.hsb_m)}
-        {card_simple("α_b modelado en rompiente (°)", tramo.alpha_b)}
-        {card_simple("Sentido neto modelado SWAN+CERC", tramo.sent_net)}
-        {card_simple("Q_l modelado (m³/año de volumen, persist. 0.65)", tramo.ql_m3yr)}
-    </div>
-    """
+    niveles_analisis = build_section_cards_html(_get_tramo_niveles(tramo))
+    datos_generales = build_section_cards_html(_get_tramo_datos_generales(tramo))
 
     lineamientos = build_lineamientos_html(_get_tramo_lineamientos_sections(tramo))
 
@@ -382,31 +414,8 @@ def api_celdas(request):
 def api_celda_detalle(request, pk):
     celda = get_object_or_404(CelQrN1, pk=pk)
 
-    niveles_analisis = f"""
-    <div class="section-content">
-        {card_simple("Código de Celda", celda.codigo)}
-        {card_simple("Nombre de la Celda", celda.nombre)}
-        {card_simple("Número de Subceldas", celda.n_sub)}
-        {card_simple("Subceldas que componen la celda", celda.subceldas)}
-    </div>
-    """
-
-    datos_generales = f"""
-    <div class="section-content">
-        {card_simple("Número de Tramos", celda.n_tramo)}
-        {card_simple("Longitud convoluta de costa (km)", celda.lon_km)}
-        {card_simple("Tramos que componen la celda", celda.tramos)}
-        {card_simple("Caracterización del sistema costero", celda.sistema)}
-        {card_simple("Procesos sedimentarios dominantes", celda.procesos)}
-        {card_simple("Estado del sistema arrecifal mesoamericano", celda.arrecife)}
-        {card_simple("Estado del manglar", celda.manglar)}
-        {card_simple("Asunto principal de la celda", celda.asuprinc)}
-        {card_simple("Estado general de conservación", celda.estconsv)}
-        {card_simple("Tipos geomorfológicos presentes", celda.t_geomos)}
-        {card_simple("Municipios intersectados", celda.municip)}
-        {card_simple("Áreas naturales protegidas intersectadas", celda.anps)}
-    </div>
-    """
+    niveles_analisis = build_section_cards_html(_get_celda_niveles(celda))
+    datos_generales = build_section_cards_html(_get_celda_datos_generales(celda))
 
     lineamientos = build_lineamientos_html(
         list(
@@ -471,28 +480,8 @@ def api_subceldas(request):
 def api_subcelda_detalle(request, pk):
     subcelda = get_object_or_404(SubcelQrN2, pk=pk)
 
-    niveles_analisis = f"""
-    <div class="section-content">
-        {card_simple("Código de Subcelda", subcelda.codigo)}
-        {card_simple("Código de Celda Padre", subcelda.celda)}
-        {card_simple("Nombre de la Subcelda", subcelda.nombre)}
-        {card_simple("Nombre de la Celda Padre", subcelda.nomcelda)}
-    </div>
-    """
-
-    datos_generales = f"""
-    <div class="section-content">
-        {card_simple("Número de Tramos", subcelda.n_tramo)}
-        {card_simple("Longitud convoluta de costa (km)", subcelda.lon_km)}
-        {card_simple("Tramos que componen la subcelda", subcelda.tramos)}
-        {card_simple("Arquetipo doctrinal predominante", subcelda.arquetip)}
-        {card_simple("Caracterización de la subcelda", subcelda.caracter)}
-        {card_simple("Tipos geomorfológicos presentes", subcelda.t_geomos)}
-        {card_simple("Municipios intersectados", subcelda.municip)}
-        {card_simple("Áreas naturales protegidas intersectadas", subcelda.anps)}
-        {card_simple("Lineamientos de Control de Erosión (vista completa)", subcelda.c_eros)}
-    </div>
-    """
+    niveles_analisis = build_section_cards_html(_get_subcelda_niveles(subcelda))
+    datos_generales = build_section_cards_html(_get_subcelda_datos_generales(subcelda))
 
     lineamientos = build_lineamientos_html(
         list(
